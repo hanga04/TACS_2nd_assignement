@@ -105,3 +105,164 @@ Exclusions (left out to keep the model small):
 
 ## 3. Design
 
+### 3.1 Structure
+
+Four active objects, each with its own thread and one bounded inbox. The
+communication diagram shows them at runtime, with the messages on each link;
+the test driver is the environment, and plays the trains.
+
+```mermaid
+flowchart TB
+    driver((test driver: the trains))
+    trkA["track A controller : TrackController"]
+    trkB["track B controller : TrackController"]
+    bar["barrier controller : BarrierController"]
+    hw["barrier hardware : BarrierHardware (fake)"]
+    driver ---|"Approach, Exit ↓"| trkA
+    driver ---|"Approach, Exit ↓"| trkB
+    trkA ---|"Request, Release ↓"| bar
+    trkB ---|"Request, Release ↓"| bar
+    bar ---|"Motor, Lights, Alarm ↓<br/>↑ Lowered, Raised"| hw
+```
+
+The **shared resource is the barriers**, owned by the barrier controller (D2).
+A track controller sends **Request** when its train approaches, and
+**Release** when its train has left. The barrier controller counts the trains
+near the crossing (`near`): it lowers the barriers on the first request, and
+raises them only when the count is back to zero. This is what makes P2 hold.
+
+#### Table 4. Messages
+
+Each controller logs every message it receives from the sensors, the hardware
+or its timer, and every message it sends. `Request` and `Release` are logged
+once, by the track that sends them.
+
+| Message | From → to | Meaning | In the log |
+|---|---|---|---|
+| `Approach`, `Exit` | sensor (test driver) → track controller | a train passes the approach sensor; the exit sensor | `In(A, Approach)`, `In(A, Exit)` |
+| `Request`, `Release` | track controller → barrier controller | a train is coming on this track; it has left | `Out(A, Request)`, `Out(A, Release)` |
+| `Motor(Lower)`, `Motor(Raise)` | barrier controller → barrier hardware | start moving the barriers; a new command replaces the movement under way | `BarOut(Motor(Lower))` |
+| `Lights(Flashing)`, `Lights(Off)` | barrier controller → barrier hardware | set the road lights | `BarOut(Lights(Flashing))` |
+| `Alarm` | barrier controller → barrier hardware | sound the siren | `BarOut(Alarm)` |
+| `Lowered`, `Raised` | barrier hardware → barrier controller | the sensors confirm the movement | `BarIn(Lowered)`, `BarIn(Raised)` |
+| `StartTimer(ms)`, `StopTimer` | barrier controller → itself | set its timer to `ms` from now, replacing any running one; stop it | `BarOut(StartTimer(6000))`, `BarOut(StopTimer)` |
+| `Timeout` | the timer → barrier controller | the timer has run out | `BarIn(Timeout)` |
+
+### 3.2 Main scenario with internal interactions (S1)
+
+One train on track A. It reaches the crossing at 8 000 ms, when the barriers
+are already down. The expected log of S1 is copied from this sequence diagram.
+
+```mermaid
+sequenceDiagram
+    participant D as test driver (train on A)
+    participant A as track A controller
+    participant C as barrier controller
+    participant H as barrier hardware
+    Note left of D: t = 0 ms
+    D->>A: Approach
+    A->>C: Request
+    C->>H: Lights(Flashing)
+    C->>H: Motor(Lower)
+    C->>C: StartTimer(BARRIER_TIMEOUT)
+    Note left of D: t = 4 000 ms
+    H->>C: Lowered
+    C->>C: StopTimer
+    Note left of D: t = 11 000 ms
+    D->>A: Exit
+    A->>C: Release
+    C->>H: Motor(Raise)
+    C->>C: StartTimer(BARRIER_TIMEOUT)
+    Note left of D: t = 15 000 ms
+    H->>C: Raised
+    C->>C: StopTimer
+    C->>H: Lights(Off)
+```
+
+### 3.3 State machines
+
+Each component decides with a state machine, coded as a decision function,
+`onInput`: given a message, it changes the state and returns the actions,
+with no I/O, threads or clock (D4).
+
+**M1: Track controller** (one per track)
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> Idle
+    Idle --> Near: T1 Approach / Request
+    Near --> Idle: T2 Exit / Release
+```
+
+Ignored (D6): `Approach` in `Near`, `Exit` in `Idle`.
+
+**M2: Barrier controller**
+
+`near` counts the trains near the crossing (0 in `Up` and `Raising`). A
+release goes through a choice. The lights are flashing in every state except
+`Up`. `Fault` is latched (D7).
+
+```mermaid
+stateDiagram-v2
+    state last <<choice>>
+    [*] --> Up
+    Up --> Lowering: T3 Request / near = 1, Lights(Flashing), Motor(Lower), StartTimer(BARRIER_TIMEOUT)
+    Lowering --> Lowering: T4 Request / near = near + 1
+    Lowering --> Down: T5 Lowered / StopTimer
+    Down --> Down: T6 Request / near = near + 1
+    Down --> last: Release / near = near - 1
+    last --> Down: T7 [near > 0]
+    last --> Raising: T8 [near = 0] / Motor(Raise), StartTimer(BARRIER_TIMEOUT)
+    Raising --> Up: T9 Raised / StopTimer, Lights(Off)
+    Raising --> Lowering: T10 Request / near = 1, Motor(Lower), StartTimer(BARRIER_TIMEOUT)
+    Lowering --> Fault: T11 Timeout / Alarm
+    Raising --> Fault: T12 Timeout / Alarm
+```
+
+Ignored (D6): `Release` in any state but `Down` (by the assumptions it cannot
+happen); `Lowered` outside `Lowering` and `Raised` outside `Raising`; `Timeout`
+in `Up` or `Down`; every message in `Fault`.
+
+### 3.4 Implementation modules and dependencies
+
+Java package `crossing`, in `java/src/main/java/crossing/`; the tests in
+`java/src/test/java/crossing/`.
+
+Dependencies: `LevelCrossing` uses `TrackController`, `BarrierController` and
+`BarrierHardware`; these three use `RunContext` and `Messages`. Nothing else
+depends on anything.
+
+The only data shared between threads is in `RunContext`: the clock (`start`,
+final, only read), the event log (every access `synchronized` on the list),
+and the stop flag (an `AtomicBoolean`). The queues are `ArrayBlockingQueue`s
+of capacity 16, created by `LevelCrossing.start`.
+
+#### Table 5. Implementation modules
+
+| Module | Responsibility | Exposes |
+|---|---|---|
+| `Messages.java` | every message of Table 4 and every log entry, as enums, sealed interfaces and records; `toString` is the log format; no behaviour | the message types |
+| `RunContext.java` | what the threads of one run share: the clock, the event log and the stop flag; bounded queues | `log`, `send`, `receive`, `stop`, `trace` |
+| `TrackController.java` | M1: the decision function and the thread | `onInput`, `run` |
+| `BarrierController.java` | M2: the times (`BARRIER_TIMEOUT`, `DOWN_LIMIT`, `REOPEN_LIMIT`), the decision function, and the thread, which keeps the timer as a deadline (D5) | `onInput`, `run` |
+| `BarrierHardware.java` | the fake barriers: confirms a movement `TRAVEL` after the latest motor command, unless the scenario makes it stuck | `TRAVEL`, `Config`, `run` |
+| `LevelCrossing.java` | creates the four queues and starts the four threads; stops them; knows nothing of the scenario | `start`, `sensors`, `stop` |
+
+### 3.5 Summary of design decisions
+
+#### Table 6. Summary of design decisions and their rationale
+
+| # | Decision | Rationale | Serves |
+|---|---|---|---|
+| D1 | Active objects: two track controllers, a barrier controller and the fake barrier hardware, each with its own thread and one bounded inbox; they share no memory. | no data races; each component can be reviewed alone | all |
+| D2 | The barriers are owned by the barrier controller, which counts the trains near the crossing and raises the barriers only when the count is zero. | one owner for the shared resource; two trains make the barriers move once | P2 |
+| D3 | The barrier hardware is a component of the system, faked by a thread; the test driver plays the trains and puts the sensors' events in the track controllers' inboxes. | a real driver would replace the fake with no other change | all |
+| D4 | Each component decides in a function with no I/O (`onInput`); its thread (`run`) does what was decided. | the code can be reviewed against the state machines line by line | all |
+| D5 | The barrier controller keeps one timer, a deadline checked by its own thread; starting a timer replaces the previous one. | no timer thread, and no late timeout from an old timer | P3 |
+| D6 | Messages with no transition are ignored. | late confirmations and repeated events are harmless | P2, P3 |
+| D7 | `Fault` is latched: the lights keep flashing and nothing else happens. | fail-safe: the road stays closed while the barriers are in doubt | P3 |
+| D8 | Every message is logged with its time. | the tests check the whole system, the protocol included | all |
+| D9 | The times are parameters given when the system starts; the controller uses only the real clock. | the tests run 10 times faster by giving shorter times | P1, P3, P4 |
+
+
