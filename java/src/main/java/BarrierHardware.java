@@ -1,4 +1,4 @@
-package airlock;
+package crossing;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -8,24 +8,16 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import airlock.Messages.Entry;
+import crossing.Messages.Entry;
 
 /**
- * The context of one run: what all its threads share (the clock, the event
- * log and the stop flag), and helpers for queues and threads. Every message,
- * internal ones included, is logged with its time, so tests can check the
- * whole system afterwards.
- *
- * <p>One RunContext is created per run, in ScenarioRunner.run, and every thread gets
- * a reference to it. Nothing else is shared between threads: components talk
- * only through queues. Each part is shared safely in its own way:
+ * What all the threads of one run share: the clock, the event log and the stop
+ * flag; and helpers for queues. Nothing else is shared: the components talk
+ * only through queues (SPEC.md, D1). Copied from the airlock's RunContext.
  * <ul>
- * <li>the clock: {@code start} is final, set before any thread starts, and
- * only read, so it needs no lock;</li>
- * <li>the event log: every access is {@code synchronized} on the list, so one
- * thread at a time adds to it;</li>
- * <li>the stop flag: an {@code AtomicBoolean}, set once by Airlock.stop and
- * read by every thread at least every POLL.</li>
+ * <li>the clock: {@code start} is final and only read, so it needs no lock;</li>
+ * <li>the event log: every access is {@code synchronized} on the list;</li>
+ * <li>the stop flag: an {@code AtomicBoolean}, set once by LevelCrossing.stop.</li>
  * </ul>
  */
 public final class RunContext {
@@ -34,13 +26,10 @@ public final class RunContext {
     /** Queue capacity. Each thread has at most a few messages in flight. */
     public static final int QUEUE = 16;
 
-    /** One log entry: a message, and the time it was logged. */
+    /** One log line: a message, and when it was logged. */
     public record Logged(long time, Entry entry) {}
 
-    /** A finished run. {@code end} is when it stopped, which can be later than the last entry. */
-    public record Run(List<Logged> trace, long end) {}
-
-    private final long start = System.nanoTime(); // the start of the run: time 0
+    private final long start = System.nanoTime(); // time 0 of the run
     private final List<Logged> trace = new ArrayList<>(); // guarded by itself
     private final AtomicBoolean stop = new AtomicBoolean(false);
 
@@ -49,17 +38,14 @@ public final class RunContext {
         return (System.nanoTime() - start) / 1_000_000;
     }
 
-    /**
-     * Adds an entry to the log, with the time now. The time is read
-     * after taking the lock, so the log is always in time order.
-     */
+    /** Adds a line to the log, with the time now (read under the lock, so the log is in time order). */
     public void log(Entry entry) {
         synchronized (trace) {
             trace.add(new Logged(now(), entry));
         }
     }
 
-    /** Tells every thread to finish. Called once, by Airlock.stop, when the run is over. */
+    /** Tells every thread to finish. */
     public void stop() {
         stop.set(true);
     }
@@ -69,17 +55,14 @@ public final class RunContext {
         return stop.get();
     }
 
-    /** The log, for the tests to check, once every thread has finished. */
-    public Run run(long end) {
+    /** The log, for the tests, once every thread has finished. */
+    public List<Logged> trace() {
         synchronized (trace) {
-            return new Run(List.copyOf(trace), end);
+            return List.copyOf(trace);
         }
     }
 
-    /**
-     * Sends a message on a queue. If the queue is full, this waits until there
-     * is room, or until the run is over (the receiver may have stopped).
-     */
+    /** Sends a message; if the queue is full, waits until there is room or the run is over. */
     public <T> void send(BlockingQueue<T> to, T message) {
         try {
             while (!stopped()) {
@@ -95,17 +78,6 @@ public final class RunContext {
     /** A new bounded queue. */
     public static <T> BlockingQueue<T> queue() {
         return new ArrayBlockingQueue<>(QUEUE);
-    }
-
-    /** Waits for threads to finish. */
-    public static void join(List<Thread> threads) {
-        for (Thread t : threads) {
-            try {
-                t.join();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        }
     }
 
     /** Waits for a message for at most {@code wait}; null if none came. */

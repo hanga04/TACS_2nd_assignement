@@ -1,131 +1,107 @@
-# Specificationc
-## write about Context, Functional requirements, Non-functional requirements, Constraints, Design
+# Railway level crossing with two tracks: specification
 
-This document specifies the context, requirements and design of 
-
+This document specifies the context, requirements and design of the
+controller of a railway level crossing with two tracks.
 
 ## 1. Context
-This section
 
-![](airlock.svg)
+A road crosses two railway tracks, A and B, at a level crossing.
+Trains on either track may come at any time, alone or together.
 
-**Figure 1.** **
+Each **track** has two sensors:
+- an **approach sensor**, far enough before the crossing, which reports that a
+  train is coming;
+- an **exit sensor** after the crossing, which reports that the train has
+  completely left it.
 
+The **road** has:
+- two **barriers**, one on each side, moved together by one motor command and
+  confirmed by one pair of sensors, *lowered* and *raised*;
+- **flashing lights**, on whenever the road is closed or closing;
+- a **siren**, which sounds the alarm when the barriers get stuck.
 
 
 ## 2. Requirements
 
 ### 2.1 Functional requirements
-This section describes
 
+What the controller must do, as journeys (the normal cases) and as
+alternative and exception flows.
 
-#### Table 1. Users' journeys
+#### Table 1. Journeys
 
 | # | Journey |
 |---|---|
-| J1 | A user goes in: presses door A's button, goes through when its light is green, then presses door B's button and goes through B when its light is green (Figure 2, section 2.3). |
-
-
+| J1 | A train passes on one track: the controller closes the road (lights flashing, barriers lowered) before the train reaches it, and reopens it once the train has left. |
+| J2 | A second train comes on the other track while the road is closed for the first: the barriers stay down until both trains have left. |
+| J3 | Trains come on both tracks at the same moment: the road closes once, and reopens after both have left. |
 
 #### Table 2. Alternative and exception flows
 
-| # | Flow | What the airlock does |
+| # | Flow | What the controller does |
 |---|---|---|
-| A1 | A user is too slow to go through an open door. | The door closes on its own after a while; the user must press again. |
-
+| A1 | A train comes while the barriers are rising after another train. | The barriers go down again at once. |
+| A2 | A train comes on the other track while the barriers are still lowering. | Nothing changes for the barriers; they rise only after both trains have left. |
+| E1 | The barriers get stuck while lowering. | The controller sounds the alarm and keeps the lights flashing. |
+| E2 | The barriers get stuck while rising. | The controller sounds the alarm and keeps the lights flashing: the road is not reported open. |
 
 
 ### 2.2 Non-functional requirements: temporal properties
 
-This section describes
+What must always hold, and within which times.
 
 #### Table 3. Temporal properties
+
 | # | Kind | Property | Hazard if violated |
 |---|---|---|---|
-| P1 | safety | The two doors cannot be simultaneously open, partially or fully. | the room is open to the outside (severe) |
+| P1 | bounded response | After a track reports an approach, the barriers are confirmed lowered within `DOWN_LIMIT` = 6 s, unless an alarm comes first. Since a train needs at least `REACH` = 8 s from the approach sensor to the crossing (section 2.4), the barriers are down before it arrives. | a train crosses an open road (severe) |
+| P2 | safety | The barriers start rising only when no train is near: never while a track has reported an approach and not yet its exit. | the road reopens with a train about to cross (severe) |
+| P3 | robustness | Assuming working barriers move in about `TRAVEL` = 4 s, a movement not confirmed within `BARRIER_TIMEOUT` = 6 s sounds the alarm at that moment, and only then; after the alarm the lights keep flashing. | stuck barriers go unnoticed, or false alarms (severe) |
+| P4 | bounded response | When the last train near the crossing reports its exit, the barriers start rising at once, and the road reopens (lights off) within `REOPEN_LIMIT` = 6 s, unless a train approaches or an alarm comes first. | the road stays closed with no train near (low) |
 
+All are *temporal properties*. P2 is a *safety property*: nothing bad ever
+happens. P1 and P4 are *bounded response* properties: something good happens
+within a time limit. P3 is both. The times are scaled down to keep the tests
+short.
 
+### 2.3 Main journey, as the road user sees it
 
-All are *temporal properties*: 
-
-
-### 2.3 Main journey, as the user sees it
-
-
-**Figure 2.** 
+1. A train on track A passes the approach sensor.
+2. The crossing starts the lights flashing and lowers the barriers.
+3. The barriers are confirmed lowered, within `DOWN_LIMIT` = 6 s (P1).
+4. The train reaches the crossing, at least `REACH` = 8 s after the sensor.
+5. The train passes the exit sensor.
+6. The crossing raises the barriers.
+7. The barriers are confirmed raised, within `REOPEN_LIMIT` = 6 s (P4).
+8. The crossing turns the lights off: the road is open.
 
 ### 2.4 Constraints, assumptions and exclusions
 
 Constraints, on the solution:
 
 - Each component runs on its own thread, and they share nothing but bounded
-  message queues and the run context: the event log, the clock and the stop
-  flag (section 3.4).
+  message queues and the run context: the event log, the clock and the stop flag.
+- The barrier hardware is faked by a thread; the sensors' events are put in
+  the track controllers' queues by the test driver, which plays the trains.
+- Java 21 and Maven, with JUnit 5 as the only library; the provided checker,
+  tracecheck, needs Python 3.8 or later.
 
+Assumptions, on the environment:
 
-Assumptions:
--
--
+- A train needs at least `REACH` = 8 s from the approach sensor to the
+  crossing, more than `DOWN_LIMIT` (P1).
+- One train at a time per track: a train reports its exit before the next
+  train on the same track reports its approach.
+- Each sensor reports each train exactly once.
+- The two barriers move together and are confirmed together.
 
-Exclusions:
--
--
+Exclusions (left out to keep the model small):
+
+- Railway signals: trains are not stopped when the barriers fail; a real
+  crossing would also hold trains at a signal (E1).
+- Road vehicles or obstacles on the crossing are not detected.
+- Resetting the controller after an alarm.
+
 
 ## 3. Design
-
-### 3.1 Structure
-
-The system structure at runtime is described by a communication diagram (Figure 3): 
-
-
-**Figure 3.** 
-
-
-#### Table 4. Messages
-| Message | From → to | Meaning | In the log |
-|---|---|---|---|
-| `Press` | user → door hardware | the user presses the door's button | not logged |
-
-
-
-### 3.2 Main scenario with internal interactions (S1)
-
-
-**Figure 4.** 
-
-
-### 3.3 State machines
-
-
-**M1: Door controller**
-
-
-**Figure 5.**
-
-
-**M2: Interlocker**
-
-**Figure 6.** 
-
-
-
-### 3.4 Implementation modules and dependencies
-
-
-
-**Figure 7.** 
-
-
-#### Table 5. Implementation modules
-| Module | Responsibility | Exposes |
-|---|---|---|
-
-
-### 3.5 Summary of design decisions
-
-#### Table 6. Summary of design decisions and their rationale
-| # | Decision | Rationale | Serves |
-|---|---|---|---|
-| D1 | The airlock controller is implemented by active objects (two door controllers and an interlocker), each with its own thread and inbox; they share no memory and only exchange messages. | no data races; each component can be understood and reviewed alone | P1 to P3 |
-| D2 | The right to open is a token held by the interlocker, with a FIFO queue of waiting doors; a door releases it only once closed.  | P1, as long as every door follows the protocol (section 3.1); first come, first served bounds the wait (P2); no data races | P1, P2 |
 
