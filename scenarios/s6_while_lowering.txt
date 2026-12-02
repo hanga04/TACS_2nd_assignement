@@ -1,0 +1,4 @@
+# S6 (A2; P1, P2, P4): a train on A; a train on B approaches at 2 s, while the
+# barriers are still lowering.
+train 1 at 0 on a
+train 2 at 2000 on b

@@ -1,0 +1,16 @@
+# S4 (E1; P3): a train on A approaches while the first lowering is stuck.
+# Transitions: T1/T3 for A's approach, T11 for the lowering timeout, and
+# T2 for A's later exit. In Fault, every barrier-controller message is ignored.
+# P3: the Timeout arrives at least and at most 6000 ms after StartTimer,
+# and at that point the Alarm is latched.
+# Interpretation: no Lowered confirmation occurs; the Exit and Release are
+# track-controller messages only, with no barrier transition after the alarm.
+t1: In(A, Approach) # T1
+Out(A, Request) # T1
+BarOut(Lights(Flashing)) # T3
+BarOut(Motor(Lower)) # T3
+t2: BarOut(StartTimer(6000)) # T3
+t3: BarIn(Timeout) after 6000 of t2 within 6000 of t2 # P3: BARRIER_TIMEOUT
+BarOut(Alarm) # T11
+In(A, Exit) # T2
+Out(A, Release) # T2

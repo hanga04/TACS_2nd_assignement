@@ -17,26 +17,29 @@ did not exist.
 - The scenario file, `scenarios/<name>.txt`.
 - `tracecheck/README.md`, for the notation.
 
-Do not open the source code, the tests, or `target/`. If you cannot write a
+Do not open the source code (`java/`), the tests, or `java/target/`. If you cannot write a
 line without them, the specification is incomplete: stop, and say what is
 missing.
 
 ## Rules (TEST.md, section 3.3)
 
-1. Follow the scenario in time: each user action, and each fault, in order.
+1. Follow the scenario in time: each train's approach and exit (the exit
+   comes `through` after the approach), each barrier movement (`TRAVEL`), and
+   each stuck movement, in order.
 2. One line per message to or from a controller, in the form of Table 4.
-   Messages between the users and the hardware are not logged.
+   The sensors' events appear as the track controllers receive them
+   (`In(A, Approach)`).
 3. Each message a controller receives (`In`) is followed by the outputs of
    the transition it triggers, in the order the state machine lists them.
    Write the transition's id in a comment (`# T4`). A message with no
    transition in that state is ignored (D6): it is logged, with no outputs.
-4. A door's `Request` is followed by the coordinator's grant if the resource
-   is free; a `Release` by the next waiting door's grant. A message logged by
-   both its sender and its receiver appears once, as Table 4 says.
+4. A track's `Request` and `Release` appear once, as `Out(A, Request)`,
+   logged by the track; the barrier controller's outputs for them follow.
+   Count the trains near the crossing (`near`) as you go: it decides T7 or T8.
 5. Where a requirement sets a time, label the line it counts from (`t1:`) and
    bound the later line: `within <ms> of t1` for "at most", `after <ms> of t1`
    for "not before", with the property and the named time in a comment
-   (`# P2: RESPONSE_LIMIT`).
+   (`# P1: DOWN_LIMIT`).
 6. Where the order of two events is not fixed by the specification (a race),
    write each valid order as an alternative, separated by `or`, or use `...`
    for the part that may vary. Never pick the order you expect the program to

@@ -1,0 +1,4 @@
+# S3 (A1; P1, P2, P4): the barriers start rising at 11 s after a train on A;
+# a train on B approaches at 13 s, so they go down again at once.
+train 1 at 0 on a
+train 2 at 13000 on b

@@ -1,0 +1,2 @@
+# S1, the main scenario (J1; P1, P2, P4): a train passes on track A.
+train 1 at 0 on a

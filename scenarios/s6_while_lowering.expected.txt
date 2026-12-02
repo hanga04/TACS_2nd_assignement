@@ -1,0 +1,25 @@
+# S6 (A2; P1, P2, P4): A approaches, then B approaches while the barriers lower.
+# Transitions: T1/T3 for A, T1/T4 for B, T5 for Lowered, T2/T7 for A's exit,
+# T2/T8 for B's exit, and T9 for Raised.
+# P1 checks the lowering confirmation within 6000 ms of A's approach.
+# P2: A's exit does not raise the barriers while B remains near.
+# P4 checks the lights turning off within 6000 ms of B's exit.
+# Interpretation: B approaches at 2 s, before the 4 s lowering confirmation.
+t1: In(A, Approach) # T1
+Out(A, Request) # T1
+BarOut(Lights(Flashing)) # T3
+BarOut(Motor(Lower)) # T3
+BarOut(StartTimer(6000)) # T3
+t2: In(B, Approach) # T1
+Out(B, Request) # T1, T4
+BarIn(Lowered) within 6000 of t1 # P1: DOWN_LIMIT
+BarOut(StopTimer) # T5
+t3: In(A, Exit) # T2
+Out(A, Release) # T2, T7
+t4: In(B, Exit) # T2
+Out(B, Release) # T2, T8
+BarOut(Motor(Raise)) # T8
+BarOut(StartTimer(6000)) # T8
+BarIn(Raised) # T9
+BarOut(StopTimer) # T9
+t5: BarOut(Lights(Off)) within 6000 of t4 # P4: REOPEN_LIMIT

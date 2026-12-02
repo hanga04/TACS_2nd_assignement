@@ -1,0 +1,4 @@
+# S2 (J2; P2, P4): a train on A; a train on B approaches at 6 s, when the
+# barriers are down. They stay down until both trains have left.
+train 1 at 0 on a
+train 2 at 6000 on b

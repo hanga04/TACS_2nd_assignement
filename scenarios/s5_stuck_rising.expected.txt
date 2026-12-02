@@ -1,0 +1,14 @@
+# S5 (E2; P3, P4): as S1, but A's raising movement never confirms.
+# Transitions: T1/T3 and T5 cover the approach and lowering; T2/T8 starts raising;
+# T12 alarms after the rising timeout. Fault is latched, so no Lights(Off) occurs.
+# P3: the Timeout arrives at least and at most 6000 ms after StartTimer.
+# P4: no reopening is permitted in this fault, because Raised never confirms
+# and the state remains Fault with the lights flashing.
+# Interpretation: this scenario starts at A's exit, before the stuck raising movement.
+...
+In(A, Exit) # T2
+Out(A, Release) # T2, T8
+BarOut(Motor(Raise)) # T8
+t1: BarOut(StartTimer(6000)) # T8
+t2: BarIn(Timeout) after 6000 of t1 within 6000 of t1 # P3: BARRIER_TIMEOUT
+BarOut(Alarm) # T12

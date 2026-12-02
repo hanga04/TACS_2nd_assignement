@@ -19,7 +19,7 @@ implement anything.
 3. Write `scenarios/<name>.expected.txt` with the `derive-expected-log`
    skill, or by following its rules: from SPEC.md and TEST.md only. Never
    read the controller's code or any actual log for this.
-4. Run the one command (for example `cargo test` or `mvn test`).
+4. Run the one command: `mvn test`, in `java/`.
 5. Check that the new scenario fails, and read why:
    - it should fail because the behaviour is missing (a message is missing
      or out of order, or a time bound is not met);
@@ -34,5 +34,5 @@ implement anything.
 ## Never
 
 - Change the controller's code, the state machines, or another scenario.
-- Copy an actual log (`target/scenarios/*.actual.txt`) into an expected log.
+- Copy an actual log (`java/target/scenarios/*.actual.txt`) into an expected log.
 - Change an expected log so that a test passes.
