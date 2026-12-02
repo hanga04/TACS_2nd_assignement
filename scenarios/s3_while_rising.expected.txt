@@ -1,0 +1,25 @@
+# S3 (A1; P1, P2, P4): A exits while the barriers are raising, then B approaches.
+# Transitions: T2/T8 starts A's raising; T1/T10 reverses it for B's approach;
+# T5 confirms the new lowering; T2/T8 raises after B exits; T9 confirms raising.
+# P1 checks B's lowered confirmation within 6000 ms of B's approach.
+# P2 is checked over the whole log: no opening occurs while B is near.
+# P4 checks the lights turning off within 6000 ms of B's exit.
+# Interpretation: the scenario prescribes only the relevant end sequence, starting at A's exit.
+...
+In(A, Exit) # T2
+Out(A, Release) # T2, T8
+BarOut(Motor(Raise)) # T8
+BarOut(StartTimer(6000)) # T8
+t1: In(B, Approach) # T1
+Out(B, Request) # T1, T10
+BarOut(Motor(Lower)) # T10
+BarOut(StartTimer(6000)) # T10
+BarIn(Lowered) within 6000 of t1 # P1: DOWN_LIMIT
+BarOut(StopTimer) # T5
+t2: In(B, Exit) # T2
+Out(B, Release) # T2, T8
+BarOut(Motor(Raise)) # T8
+BarOut(StartTimer(6000)) # T8
+BarIn(Raised) # T9
+BarOut(StopTimer) # T9
+BarOut(Lights(Off)) within 6000 of t2 # P4: REOPEN_LIMIT

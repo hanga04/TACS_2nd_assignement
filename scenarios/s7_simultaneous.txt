@@ -1,0 +1,4 @@
+# S7 (J3; P2): trains on A and B approach at the same instant, so their
+# requests race to the barrier controller. Run 10 times.
+train 1 at 0 on a
+train 2 at 0 on b

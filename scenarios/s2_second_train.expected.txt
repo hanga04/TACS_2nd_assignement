@@ -1,0 +1,25 @@
+# S2 (J2; P2, P4): A approaches at 0 s; B approaches at 6 s while down.
+# Transitions: T1/T3 start A's lowering, T5 confirms it, T1/T6 add B while Down,
+# T2/T7 release A with B still near, T2/T8 release B and start raising, T9 confirms raising.
+# P1: A's lowered confirmation is within 6000 ms of its approach.
+# P2: A's exit must not start raising while B remains near.
+# P4: the lights turn off within 6000 ms of B's exit.
+# Interpretation: the separate approach and exit events are in scenario time order.
+t1: In(A, Approach) # T1
+Out(A, Request) # T1
+BarOut(Lights(Flashing)) # T3
+BarOut(Motor(Lower)) # T3
+t2: BarOut(StartTimer(6000)) # T3
+BarIn(Lowered) within 6000 of t1 # P1: DOWN_LIMIT
+BarOut(StopTimer) # T5
+In(B, Approach) # T1
+Out(B, Request) # T1, T6
+t3: In(A, Exit) # T2
+Out(A, Release) # T2, T7
+t4: In(B, Exit) # T2
+Out(B, Release) # T2, T8
+BarOut(Motor(Raise)) # T8
+t5: BarOut(StartTimer(6000)) # T8
+BarIn(Raised) # T9
+BarOut(StopTimer) # T9
+BarOut(Lights(Off)) within 6000 of t4 # P4: REOPEN_LIMIT
