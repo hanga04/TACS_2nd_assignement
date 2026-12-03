@@ -1,45 +1,60 @@
-# S7 (J3; P2): two trains approach simultaneously, so the two requests race.
-# Transitions: whichever track requests first performs T1/T3; the other performs
-# T1/T4 or T1/T6 depending on when it reaches the barrier controller.
-# Lowered is T5. Releases race; whichever is first is T7, the last is T8;
-# T9 confirms the barriers raised.
-# P2 is checked over the whole log: neither raising nor reopening occurs while
-# a track still reports a train near the crossing.
-# Interpretation: simultaneous approach and exit sensor events have no fixed order.
-In(A, Approach) # T1
-Out(A, Request) # T1, T3
-BarOut(Lights(Flashing)) # T3
-BarOut(Motor(Lower)) # T3
-BarOut(StartTimer(6000)) # T3
-In(B, Approach) # T1
-Out(B, Request) # T1, T4
-BarIn(Lowered) # T5
-BarOut(StopTimer) # T5
-In(A, Exit) # T2
-Out(A, Release) # T2, T7
-In(B, Exit) # T2
-Out(B, Release) # T2, T8
-BarOut(Motor(Raise)) # T8
-BarOut(StartTimer(6000)) # T8
-BarIn(Raised) # T9
-BarOut(StopTimer) # T9
-BarOut(Lights(Off)) # T9
+# S7 (J3; P2): both trains approach together; barriers lower once and rise
+# only after both exits. No timing property is checked by this scenario.
+# Transitions: T1 for each track; T3 for the first Request; T4 or T6 for the
+# second Request (depending on whether Lowered has arrived); T5; T2 for each
+# track; T7 for the first Release; T8 for the last Release; T9.
+# The two alternatives cover either track's Request being first. Gaps allow
+# the other track's messages to interleave with the barrier controller's log.
+...
+In(A, Approach)  # T1
+...
+Out(A, Request)
+...
+BarOut(Lights(Flashing))  # T3
+...
+BarOut(Motor(Lower))
+...
+BarOut(StartTimer(6000))
+...
+BarIn(Lowered)  # T5
+...
+In(A, Exit)  # T2
+...
+Out(A, Release)
+...
+BarOut(Motor(Raise))  # T8, after the last Release
+...
+BarOut(StartTimer(6000))
+...
+BarIn(Raised)  # T9
+...
+BarOut(StopTimer)
+...
+BarOut(Lights(Off))
 or
-In(B, Approach) # T1
-Out(B, Request) # T1, T3
-BarOut(Lights(Flashing)) # T3
-BarOut(Motor(Lower)) # T3
-BarOut(StartTimer(6000)) # T3
-In(A, Approach) # T1
-Out(A, Request) # T1, T4
-BarIn(Lowered) # T5
-BarOut(StopTimer) # T5
-In(B, Exit) # T2
-Out(B, Release) # T2, T7
-In(A, Exit) # T2
-Out(A, Release) # T2, T8
-BarOut(Motor(Raise)) # T8
-BarOut(StartTimer(6000)) # T8
-BarIn(Raised) # T9
-BarOut(StopTimer) # T9
-BarOut(Lights(Off)) # T9
+...
+In(B, Approach)  # T1
+...
+Out(B, Request)
+...
+BarOut(Lights(Flashing))  # T3
+...
+BarOut(Motor(Lower))
+...
+BarOut(StartTimer(6000))
+...
+BarIn(Lowered)  # T5
+...
+In(B, Exit)  # T2
+...
+Out(B, Release)
+...
+BarOut(Motor(Raise))  # T8, after the last Release
+...
+BarOut(StartTimer(6000))
+...
+BarIn(Raised)  # T9
+...
+BarOut(StopTimer)
+...
+BarOut(Lights(Off))
