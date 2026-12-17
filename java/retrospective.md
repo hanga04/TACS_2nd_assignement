@@ -40,3 +40,4 @@ The agent wrote drafts and we made the decisions, reviewing each step before mov
 ## Personal reflections
 
 - **Mara:** I learned to check the agent's first plan carefully, because it can look complete and still be the wrong language or delete things we need.
+- **Oana:** Planting bugs on purpose was the best way to see that our tests actually catch something: each of the four bugs I added made a scenario fail. Writing the expected log for S9 also showed me how easily a `...` can hide a mistake, so I listed the whole log.

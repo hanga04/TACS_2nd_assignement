@@ -1,0 +1,27 @@
+# S9 (E2; P3, D7): as S5, the raising after A's exit is stuck, so the alarm
+# sounds; then a train on B approaches at 19000 ms and leaves at 30000 ms.
+# Transitions: T1/T3 and T5 for A's approach and the lowering; T2/T8 for A's
+# exit; T12 for the raising timeout. In Fault every message is ignored (D6,
+# D7), so B's approach and exit log only B's own lines (T1, T2).
+# P1: the lowering is confirmed within DOWN_LIMIT of A's approach.
+# P3: the Timeout comes at least and at most BARRIER_TIMEOUT after StartTimer.
+# P4 and D7: the whole log is listed, so no Lights(Off) may appear anywhere.
+# Written by hand from SPEC.md sections 2.2, 3.1 (Table 4) and 3.3, and
+# TEST.md; not from the code or its output.
+t1: In(A, Approach) # T1
+Out(A, Request) # T1
+BarOut(Lights(Flashing)) # T3
+BarOut(Motor(Lower)) # T3
+BarOut(StartTimer(6000)) # T3
+BarIn(Lowered) within 6000 of t1 # P1: DOWN_LIMIT
+BarOut(StopTimer) # T5
+In(A, Exit) # T2
+Out(A, Release) # T2, T8
+BarOut(Motor(Raise)) # T8
+t2: BarOut(StartTimer(6000)) # T8
+BarIn(Timeout) after 6000 of t2 within 6000 of t2 # P3: BARRIER_TIMEOUT
+BarOut(Alarm) # T12
+In(B, Approach) # T1; the Request is ignored in Fault (D7)
+Out(B, Request) # T1
+In(B, Exit) # T2
+Out(B, Release) # T2; ignored in Fault (D7)

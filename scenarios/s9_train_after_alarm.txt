@@ -1,0 +1,7 @@
+# S9 (E2; P3, D7): as S5, the barriers stick while rising after A's train
+# leaves, so the alarm sounds at 17 s; then a train on B approaches at 19 s.
+# The barrier controller stays in Fault (latched, D7): B's request changes
+# nothing, and the lights keep flashing.
+stuck = 2
+train 1 at 0 on a
+train 2 at 19000 on b
