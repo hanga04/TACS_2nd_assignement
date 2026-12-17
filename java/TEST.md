@@ -41,8 +41,10 @@ and the barriers move in `TRAVEL` = 4 s.
 | S5 | Barriers stuck while rising (E2; P3, P4) | As S1, but the barriers never confirm they are raised: the alarm sounds, and the lights stay on. | train 1 at 0 on A; 2nd movement stuck | the end, from A's exit | T12 |
 | S6 | A train while the barriers lower (A2; P1, P2, P4) | A train on A; a train on B approaches at 2 s, while the barriers are lowering. The road reopens only after B leaves at 13 s. | train 1 at 0 on A; train 2 at 2 000 on B | all of it | T4 |
 | S7 | Two trains at the same time (J3; P2) | Trains on A and B approach at the same instant, so their requests race to the barrier controller. The barriers move once each way. | train 1 at 0 on A; train 2 at 0 on B; run 10 times | with gaps where the second track's lines may come | none |
+| S9 | A train after the alarm (E2; P3, D7) | As S5, the barriers stick while rising after A leaves, and the alarm sounds at 17 s; a train on B approaches at 19 s. The controller stays in `Fault`: B's request changes nothing, and the lights keep flashing. | train 1 at 0 on A; train 2 at 19 000 on B; 2nd movement stuck | all of it: after the alarm, only the tracks' messages, and never `Lights(Off)` | none: `Fault` ignores `Request` (D6, D7) |
 
-Together, S1 to S6 take all twelve transitions; S7 adds the race.
+Together, S1 to S6 take all twelve transitions; S7 adds the race; S9 checks
+that a train after the alarm changes nothing.
 
 | Property | Scenarios | How it is checked |
 |---|---|---|
